@@ -1,0 +1,492 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>MedLock SMS control</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#071c1e);--ink:light-dark(#0c2426,#e9f4f3);--teal:light-dark(#0a4a4f,#0c3a3e);--soft:light-dark(#e0efee,#12363a);--hot:light-dark(#c2410c,#ff9b62)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+header,section{padding:28px max(16px,calc(50vw - 350px))}h1,h2{line-height:1.08;margin:0 0 12px;font-weight:800}h1{font-size:34px}h2{font-size:26px}h3{font-size:18px;margin:22px 0 4px}p{margin:0 0 10px}
+button,.b{font:inherit;font-weight:700;min-height:48px;padding:10px 16px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}a{color:var(--hot)}code{font-family:ui-monospace,monospace;font-size:15px;overflow-wrap:anywhere;background:var(--soft);padding:1px 5px;border-radius:5px}li{margin:6px 0}ol,ul{padding-left:22px;margin:6px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;700;800&display=swap"></head><body>
+<style>header{background:var(--teal);color:#fff}#cmds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}#cmds button{background:#ffffff22;color:#fff}#cmds [aria-pressed=true]{background:#fff;color:#0a4a4f}
+#msg{background:#fff;color:#0c2426;border-radius:20px 20px 4px 20px;padding:18px;font:700 23px/1.3 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1}#copy{background:#ffb35c;color:#2b1500}label{display:block;margin-top:14px}input{font:inherit;width:100%;min-height:48px;border:0;border-radius:10px;padding:10px 12px;background:#fff;color:#0c2426}details{margin-top:16px}summary{cursor:pointer;font-weight:700;padding:10px 0}#say{min-height:1.5em;margin:10px 0 0}</style>
+<header><h1>MedLock SMS control</h1><p>Choose a command, then send the text to your Android receiver.</p>
+<div id="cmds"></div><div id="msg" aria-live="polite">…</div>
+<div class="row"><button id="copy">Copy SMS</button><a class="b" id="open" href="#">Open SMS app</a></div><p id="say" role="status"></p>
+<label>Receiver's phone number (saved only on this phone)<input id="tel" type="tel" autocomplete="off" placeholder="+251…"></label>
+<label>Last message number used<input id="num" type="number" min="0" inputmode="numeric"></label>
+<details><summary>Pairing: secret and channel</summary><p>Made at random and kept in this browser. The box and every phone or computer you use must have the same two values.</p>
+<label>Secret<input id="sec" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"></label><label>Channel<input id="top" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="50"></label><p id="psay" role="status"></p></details></header>
+<section><h2>Set it up once</h2>
+<h3>Simulator</h3><p>A computer is best, because phones pause Wokwi when you switch apps. On one phone, use split screen.</p>
+<ol><li>Open <a href="https://wokwi.com/projects/new/esp32">a new ESP32 project in Wokwi</a>. Signing in lets you save it.</li><li>Replace everything in <code>sketch.ino</code>. The copy button adds your secret and channel.</li><li>Replace everything in <code>diagram.json</code>.</li><li>Add a new file called <code>libraries.txt</code>.</li><li>Press play and wait for <code>READY: waiting for SMS</code>.</li></ol>
+<div class="row" id="files" style="flex-wrap:wrap"></div><p id="fsay" role="status"></p>
+<h3>Android receiver</h3><ol><li>Install MacroDroid and add a macro.</li><li>Trigger: SMS Received. Choose your own number as the sender, and set content to Contains <code>ML </code> so no other SMS is forwarded.</li><li>Action: HTTP Request, method POST, address <code>https://ntfy.sh/<span class="top"></span></code></li><li>Content body, as text: <code>{sms_message}</code></li><li>Save, allow SMS access and turn off battery saving for MacroDroid.</li></ol>
+<h3>Replies on your phone</h3><p>Install the ntfy app and subscribe to <code><span class="top"></span>-out</code>, or open <a id="out" href="#">the reply page</a>.</p></section>
+<section style="background:var(--soft)"><h2>Seven tests to show</h2><ol id="tests"></ol></section>
+<section><h2>From demo to product</h2>
+<h3>Protecting the patient and machine</h3><ul><li>Locks only after the machine is shut down, not just idle. Cutting power while it is on can damage its disk.</li><li>The relay's normal position is powered. If the box fails, the machine keeps working.</li><li>A broken current sensor or lost signal stops a lock from starting.</li><li>Power never returns within 10 seconds of a cut.</li></ul>
+<h3>Keeping the cost down</h3><ul><li>SMS needs no data plan and no always-on connection.</li><li>One small ESP32, one GSM module, a clip-on current sensor and LEDs with a buzzer. Make the screen optional.</li><li>Spend on the parts that carry mains: relay or contactor, fuse, isolated supply and enclosure. Use certified ones.</li></ul>
+<h3>Still needed before a real clinic</h3><ul><li>A clinical safety review, electrical testing and approval from the health regulator.</li><li>A lock clause in the customer contract, and an override that staff can always reach.</li><li>A separate secret per box in a secure chip. This demo keeps its secret in the browser, so use it only for testing.</li><li>A relay that holds its position through a power cut. In this demo a locked machine gets a brief pulse when the box restarts.</li></ul></section>
+<script type="text/plain" id="f-sketch.ino">
+// MedLock simulation firmware (Wokwi, ESP32). DEMO ONLY: never wire this to mains.
+// Real SMS -> Android phone -> ntfy.sh -> this board. Format: ML <COMMAND> <number> <code>
+#include <Arduino.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <Preferences.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+// Small SHA-256 / HMAC, so the sketch builds on every ESP32 core version.
+void sha256(const uint8_t *in, size_t len, uint8_t *out) {
+  uint32_t k[64], h[8]; int c = 0;
+  for (int p = 2; c < 64; p++) {
+    bool prime = true;
+    for (int q = 2; q * q <= p; q++) if (p % q == 0) prime = false;
+    if (!prime) continue;
+    double r = cbrt((double)p), s = sqrt((double)p);
+    k[c] = (uint32_t)((r - floor(r)) * 4294967296.0);
+    if (c < 8) h[c] = (uint32_t)((s - floor(s)) * 4294967296.0);
+    c++;
+  }
+  size_t total = (len + 72) / 64 * 64;
+  for (size_t o = 0; o < total; o += 64) {
+    uint32_t w[64] = {0}, v[8];
+    for (int i = 0; i < 64; i++) {
+      size_t j = o + i;
+      uint8_t b = j < len ? in[j] : j == len ? 0x80 : j >= total - 4 ? (uint8_t)((len * 8) >> (8 * (total - 1 - j))) : 0;
+      w[i / 4] = w[i / 4] << 8 | b;
+    }
+    auto R = [](uint32_t x, int n) { return x >> n | x << (32 - n); };
+    for (int i = 16; i < 64; i++)
+      w[i] = w[i - 16] + (R(w[i - 15], 7) ^ R(w[i - 15], 18) ^ w[i - 15] >> 3) + w[i - 7] + (R(w[i - 2], 17) ^ R(w[i - 2], 19) ^ w[i - 2] >> 10);
+    memcpy(v, h, 32);
+    for (int i = 0; i < 64; i++) {
+      uint32_t t1 = v[7] + (R(v[4], 6) ^ R(v[4], 11) ^ R(v[4], 25)) + ((v[4] & v[5]) ^ (~v[4] & v[6])) + k[i] + w[i];
+      uint32_t t2 = (R(v[0], 2) ^ R(v[0], 13) ^ R(v[0], 22)) + ((v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]));
+      for (int j = 7; j > 0; j--) v[j] = v[j - 1];
+      v[4] += t1; v[0] = t1 + t2;
+    }
+    for (int i = 0; i < 8; i++) h[i] += v[i];
+  }
+  for (int i = 0; i < 32; i++) out[i] = h[i / 4] >> (24 - 8 * (i % 4));
+}
+void hmac256(const char *key, const char *msg, uint8_t *out) {   // key and msg up to 64 bytes
+  uint8_t b[128]; size_t kl = strlen(key), ml = strlen(msg);
+  if (kl > 64) kl = 64;
+  if (ml > 64) ml = 64;
+  memset(b, 0x36, 64); for (size_t i = 0; i < kl; i++) b[i] ^= key[i];
+  memcpy(b + 64, msg, ml); sha256(b, 64 + ml, out);
+  memset(b, 0x5c, 64); for (size_t i = 0; i < kl; i++) b[i] ^= key[i];
+  memcpy(b + 64, out, 32); sha256(b, 96, out);
+}
+
+// ---------- settings ----------
+#define DEVICE_ID "MEDLOCK-01"
+#define SECRET    "@SECRET@"      // must match the code page
+#define TOPIC     "@CHANNEL@"         // private channel name
+#define CONTACT   "Call 555-0100"              // shown when locked
+
+// ===CORE-BEGIN=== (safety logic, no hardware calls, tested separately)
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <ctype.h>
+
+// Demo times. The product would use minutes for QUIET and 24 h for OVERRIDE.
+const uint32_t SETTLE_MS = 3000, QUIET_MS = 10000, NOTICE_MS = 5000;
+const uint32_t MIN_OFF_MS = 10000, OVERRIDE_MS = 60000, HOLD_MS = 2000, BLOCK_MS = 30000;
+
+enum State { ACTIVE, WARNING, PENDING, NOTICE, LOCKED, RESTORING, OVERRIDE };
+enum Load { SCANNING, IDLE_ON, STANDBY, POWER_OFF, SENSOR_FAULT };
+const char *const STATE_NAME[] = {"ACTIVE", "WARNING", "LOCK PENDING", "FINAL NOTICE", "LOCKED", "RESTORING", "OVERRIDE"};
+const char *const LOAD_NAME[] = {"scanning", "on, idle", "standby", "off", "SENSOR FAULT"};
+
+typedef bool (*CodeCheck)(const char *cmd, uint32_t n, const char *code);
+typedef void (*Report)(const char *text);
+
+struct Core {
+  State st = ACTIVE, after = ACTIVE;
+  Load load = SCANNING, cand = SCANNING;       // assume in use until proven otherwise
+  uint32_t candAt = 0, since = 0, cutAt = 0, btnAt = 0, blockAt = 0, lastN = 0;
+  int days = 0, fails = 0;
+  bool cut = false, btn = false, btnDone = false, lid = false, net = false, blocked = false, first = true;
+  CodeCheck check = nullptr;
+  Report report = nullptr;
+
+  void say(const char *t) { if (report) report(t); }
+  void go(State s, uint32_t now) {
+    st = s; since = now;
+    char b[80];
+    snprintf(b, sizeof b, "%s | load %s | relay %s", STATE_NAME[s], LOAD_NAME[load], cut ? "OPEN" : "closed");
+    say(b);
+  }
+  // Safe to cut only when the machine has really been shut down.
+  bool safe() const { return load == STANDBY || load == POWER_OFF; }
+
+  static Load classify(float pct, Load cur) {
+    if (pct < 2 || pct > 98) return SENSOR_FAULT;   // broken or shorted sensor wire
+    const float h = 1.5f;                            // hysteresis
+    float a = 10 + (cur == POWER_OFF ? h : -h);
+    float b = 30 + (cur == POWER_OFF || cur == STANDBY ? h : -h);
+    float c = 60 + (cur == SCANNING ? -h : h);
+    if (pct < a) return POWER_OFF;
+    if (pct < b) return STANDBY;
+    if (pct < c) return IDLE_ON;
+    return SCANNING;
+  }
+  void updateLoad(float pct, uint32_t now) {
+    Load l = classify(pct, load);
+    if (l == load) { cand = l; return; }
+    bool lSafe = l == STANDBY || l == POWER_OFF;
+    if (!lSafe) { load = cand = l; return; }         // activity counts at once
+    if (l != cand) { cand = l; candAt = now; }       // "shut down" must hold
+    else if (now - candAt >= SETTLE_MS) load = l;
+  }
+  void restore(State next, uint32_t now) { after = next; go(RESTORING, now); }
+
+  void tick(uint32_t now, float pct, bool netOk, bool button, bool lidOpen) {
+    if (first) { first = false; since = candAt = now; net = netOk; lid = lidOpen; if (cut) cutAt = now; }
+    if (!cut) updateLoad(pct, now);                  // no machine current while cut
+    if (netOk != net) { net = netOk; say(net ? "Signal back" : "Signal lost: will not lock while offline"); }
+    if (lidOpen != lid) { lid = lidOpen; say(lid ? "TAMPER: lid opened (power not changed)" : "Lid closed"); }
+
+    if (!button) { btn = btnDone = false; }
+    else if (!btn) { btn = true; btnAt = now; }
+    else if (!btnDone && now - btnAt >= HOLD_MS) {
+      btnDone = true;
+      if (st == LOCKED) { say("EMERGENCY OVERRIDE used"); restore(OVERRIDE, now); }
+      else if (st == PENDING || st == NOTICE) { say("EMERGENCY OVERRIDE used"); go(OVERRIDE, now); }
+      else say("Override pressed: nothing to override");
+    }
+
+    bool ok = safe() && net;
+    switch (st) {
+      case PENDING: if (!ok) since = now; else if (now - since >= QUIET_MS) go(NOTICE, now); break;
+      case NOTICE:
+        if (!ok) go(PENDING, now);
+        else if (now - since >= NOTICE_MS) { cut = true; cutAt = now; go(LOCKED, now); }
+        break;
+      case RESTORING:                                // no fast off-on: protects the power supply
+        if (!cut || now - cutAt >= MIN_OFF_MS) {
+          cut = false; load = cand = SCANNING;       // treat as in use until measured again
+          go(after, now);
+        }
+        break;
+      case OVERRIDE: if (now - since >= OVERRIDE_MS) { say("Override ended"); go(PENDING, now); } break;
+      default: break;
+    }
+  }
+
+  void status() {
+    char b[120];
+    snprintf(b, sizeof b, "STATUS: %s | load %s | relay %s | lid %s", STATE_NAME[st], LOAD_NAME[load],
+             cut ? "OPEN" : "closed", lid ? "OPEN" : "closed");
+    say(b);
+  }
+  // Returns true when the command was accepted.
+  bool command(const char *line, uint32_t now) {
+    char tag[4], cmd[12], num[12], code[12], extra[2];
+    int c = sscanf(line, "%3s %11s %11s %11s %1s", tag, cmd, num, code, extra);
+    for (char *p = tag; c > 0 && *p; p++) *p = toupper((unsigned char)*p);
+    if (c < 1 || strcmp(tag, "ML")) return false;
+    if (blocked && now - blockAt < BLOCK_MS) { say("REJECTED: too many wrong codes, wait"); return false; }
+    if (blocked) { blocked = false; fails = 0; }
+    bool form = c == 4 && strlen(code) == 8 && strlen(num) <= 9 &&
+                strspn(num, "0123456789") == strlen(num) && strspn(code, "0123456789") == 8;
+    if (form) for (char *p = cmd; *p; p++) *p = toupper((unsigned char)*p);
+    uint32_t n = form ? strtoul(num, nullptr, 10) : 0;
+    if (!form || !check || !check(cmd, n, code)) {
+      say("REJECTED: wrong format or code");
+      if (++fails >= 5) { blocked = true; blockAt = now; }
+      return false;
+    }
+    if (n <= lastN) { say("REJECTED: this message was already used"); return false; }
+    int d = 0, used = 0;
+    bool warn = sscanf(cmd, "WARN%2d%n", &d, &used) == 1 && !cmd[used] && d > 0;
+    if (!warn && strcmp(cmd, "LOCK") && strcmp(cmd, "UNLOCK") && strcmp(cmd, "STATUS")) {
+      say("REJECTED: unknown command"); return false;
+    }
+    lastN = n; fails = 0;
+    if (!strcmp(cmd, "STATUS")) status();
+    else if (warn) {
+      if (st == ACTIVE || st == WARNING) { days = d; go(WARNING, now); }
+      else say("Warning ignored: a lock is already in progress");
+    } else if (!strcmp(cmd, "LOCK")) {
+      if (st == ACTIVE || st == WARNING) {
+        go(PENDING, now);
+        if (!safe()) say("Machine in use or not shut down: waiting");
+      } else if (st == RESTORING) after = after == OVERRIDE ? OVERRIDE : PENDING;
+      else status();
+    } else {
+      days = 0;
+      if (st == LOCKED) restore(ACTIVE, now);
+      else if (st == RESTORING) after = ACTIVE;
+      else go(ACTIVE, now);
+    }
+    return true;
+  }
+};
+// ===CORE-END===
+
+// ---------- pins ----------
+const int P_LOAD = 34, P_RELAY = 26, P_GREEN = 27, P_AMBER = 13, P_RED = 14, P_BUZZ = 25;
+const int P_OVERRIDE = 33, P_LID = 4, P_SIGNAL = 32;
+// The machine is on the relay's NC (normally closed) contact. Pin LOW, reset or a dead
+// board all leave the machine POWERED. Pin HIGH opens the contact and cuts power.
+
+struct Msg { char t[128]; };
+Core core;
+Preferences prefs;
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+QueueHandle_t inQ, outQ;
+volatile bool online = false, simOffline = false;
+
+bool codeOk(const char *cmd, uint32_t n, const char *code) {
+  char msg[64], want[9];
+  snprintf(msg, sizeof msg, "%s|%s|%lu", DEVICE_ID, cmd, (unsigned long)n);
+  uint8_t h[32];
+  hmac256(SECRET, msg, h);
+  uint32_t v = ((uint32_t)h[0] << 24 | (uint32_t)h[1] << 16 | (uint32_t)h[2] << 8 | h[3]) % 100000000UL;
+  snprintf(want, sizeof want, "%08lu", (unsigned long)v);
+  uint8_t diff = 0;
+  for (int i = 0; i < 8; i++) diff |= want[i] ^ code[i];
+  return diff == 0;
+}
+
+void reportEvent(const char *t) {
+  Serial.printf("[%lus] %s\n", millis() / 1000, t);
+  Msg m; strlcpy(m.t, t, sizeof m.t);
+  xQueueSend(outQ, &m, 0);
+}
+
+// All networking runs in its own task, so a slow network can never delay the safety logic.
+void publish(const String &body) {
+  WiFiClient c;   // demo uses plain HTTP: commands carry their own signed code
+  HTTPClient h; h.setTimeout(8000);
+  if (h.begin(c, "http://ntfy.sh/" TOPIC "-out")) {
+    h.addHeader("Title", DEVICE_ID);
+    int r = h.POST(body);
+    if (r != 200) Serial.printf("[net] status not sent (%d)\n", r);
+    h.end();
+  }
+}
+void netTask(void *) {
+  WiFi.begin("Wokwi-GUEST", "", 6);
+  WiFiClient c;
+  String line; uint32_t lastByte = 0; bool again = false;
+  for (;;) {
+    if (simOffline) { c.stop(); online = false; vTaskDelay(pdMS_TO_TICKS(200)); continue; }
+    if (WiFi.status() != WL_CONNECTED) { online = false; vTaskDelay(pdMS_TO_TICKS(300)); continue; }
+    if (!c.connected() || millis() - lastByte > 120000) {
+      online = false; c.stop(); line = "";
+      if (!c.connect("ntfy.sh", 80)) { Serial.println("[net] retrying"); vTaskDelay(pdMS_TO_TICKS(5000)); continue; }
+      c.printf("GET /%s/raw%s HTTP/1.1\r\nHost: ntfy.sh\r\nUser-Agent: medlock-sim\r\n\r\n", TOPIC, again ? "?since=60s" : "");
+      lastByte = millis(); again = true;
+    }
+    while (c.available()) {
+      char ch = c.read(); lastByte = millis();
+      if (ch == '\n') {
+        line.trim();
+        if (line.startsWith("HTTP/1.1")) {
+          online = line.indexOf(" 200") > 0;
+          Serial.println(online ? "[net] READY: waiting for SMS" : "[net] server said " + line);
+          if (!online) { c.stop(); vTaskDelay(pdMS_TO_TICKS(15000)); }
+        } else if (line.length() > 3 && line.substring(0, 3).equalsIgnoreCase("ML ")) {
+          Msg m; strlcpy(m.t, line.c_str(), sizeof m.t);
+          xQueueSend(inQ, &m, 0);
+        }
+        line = "";
+      } else if (line.length() < 200) line += ch;
+    }
+    Msg m; String body;
+    while (online && body.length() < 1500 && xQueueReceive(outQ, &m, 0)) { if (body.length()) body += "\n"; body += m.t; }
+    if (body.length()) publish(body);
+    vTaskDelay(pdMS_TO_TICKS(50));
+  }
+}
+
+void saveIfChanged() {
+  static int st = -1, days = -1; static uint32_t n = 0;
+  int s = core.st == RESTORING ? core.after : core.st == NOTICE ? PENDING : core.st;
+  if (s != st) prefs.putInt("st", st = s);
+  if (core.days != days) prefs.putInt("days", days = core.days);
+  if (core.lastN != n) prefs.putULong("n", n = core.lastN);
+}
+
+void row(int y, const char *t, int size = 1) { oled.setTextSize(size); oled.setCursor(0, y); oled.print(t); }
+void draw(uint32_t now) {
+  char b[32];
+  uint32_t el = (now - core.since) / 1000;
+  oled.clearDisplay();
+  oled.setTextColor(SSD1306_WHITE);
+  const char *big[] = {"ACTIVE", "WARNING", "LOCK DUE", "NOTICE", "LOCKED", "WAIT", "OVERRIDE"};
+  row(0, big[core.st], 2);
+  switch (core.st) {
+    case ACTIVE: row(20, "Machine power OK"); break;
+    case WARNING: snprintf(b, sizeof b, "Payment due: %d days", core.days); row(20, b); row(30, CONTACT); break;
+    case PENDING:
+      row(20, "Payment overdue");
+      if (!core.net) row(30, "No signal: on hold");
+      else if (core.load == SENSOR_FAULT) row(30, "Sensor fault: on hold");
+      else if (!core.safe()) row(30, core.load == SCANNING ? "Scan in progress" : "Please shut down");
+      else { snprintf(b, sizeof b, "Locks in %lu s", (unsigned long)((QUIET_MS + NOTICE_MS) / 1000 - el)); row(30, b); }
+      break;
+    case NOTICE: snprintf(b, sizeof b, "Power off in %lu s", (unsigned long)(NOTICE_MS / 1000 - el)); row(20, b); row(30, "Hold key to override"); break;
+    case LOCKED: row(20, "Payment overdue"); row(30, CONTACT); break;
+    case RESTORING: row(20, "Power returning..."); break;
+    case OVERRIDE: snprintf(b, sizeof b, "Emergency use: %lu s", (unsigned long)(OVERRIDE_MS / 1000 - el)); row(20, b); break;
+  }
+  snprintf(b, sizeof b, "Load: %s", core.cut ? "no power" : LOAD_NAME[core.load]); row(44, b);
+  row(56, core.net ? "Signal OK" : "No signal");
+  if (core.lid) row(56, "              LID!");
+  oled.display();
+}
+
+void setup() {
+  pinMode(P_RELAY, OUTPUT); digitalWrite(P_RELAY, LOW);
+  prefs.begin("medlock");
+  core.st = (State)prefs.getInt("st", ACTIVE);
+  core.days = prefs.getInt("days", 0);
+  core.lastN = prefs.getULong("n", 0);
+  core.cut = core.st == LOCKED;
+  digitalWrite(P_RELAY, core.cut);
+  Serial.begin(115200);
+  for (int p : {P_GREEN, P_AMBER, P_RED, P_BUZZ}) pinMode(p, OUTPUT);
+  for (int p : {P_OVERRIDE, P_LID, P_SIGNAL}) pinMode(p, INPUT_PULLUP);
+  inQ = xQueueCreate(8, sizeof(Msg)); outQ = xQueueCreate(24, sizeof(Msg));
+  core.check = codeOk; core.report = reportEvent;
+  Wire.begin(21, 22);
+  oled.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  Serial.println("MedLock simulation. You can also type a full ML message here.");
+  xTaskCreatePinnedToCore(netTask, "net", 16384, nullptr, 1, nullptr, 0);
+  enableLoopWDT();                     // frozen logic -> reset -> machine stays powered
+}
+
+void loop() {
+  static uint32_t drawn = 0; static String typed;
+  uint32_t now = millis();
+  simOffline = digitalRead(P_SIGNAL) == LOW;
+  Msg m;
+  while (xQueueReceive(inQ, &m, 0)) { Serial.printf("[sms] %s\n", m.t); core.command(m.t, now); }
+  while (Serial.available()) {
+    char ch = Serial.read();
+    if (ch == '\n' || ch == '\r') { if (typed.length()) core.command(typed.c_str(), now); typed = ""; }
+    else if (typed.length() < 120) typed += ch;
+  }
+  uint32_t sum = 0; for (int i = 0; i < 16; i++) sum += analogRead(P_LOAD);
+  core.tick(now, sum / 16 * 100.0f / 4095, online && !simOffline,
+            digitalRead(P_OVERRIDE) == LOW, digitalRead(P_LID) == LOW);
+  digitalWrite(P_RELAY, core.cut);
+  bool blink = now / 400 % 2;
+  digitalWrite(P_GREEN, core.st == ACTIVE || core.st == OVERRIDE);
+  digitalWrite(P_AMBER, core.st == WARNING || (blink && (core.st == PENDING || core.st == RESTORING || core.st == OVERRIDE)));
+  digitalWrite(P_RED, core.st == LOCKED || (blink && core.st == NOTICE));
+  static bool buzzing = false; bool want = core.st == NOTICE && blink;
+  if (want != buzzing) { buzzing = want; if (want) tone(P_BUZZ, 1800); else noTone(P_BUZZ); }
+  saveIfChanged();
+  if (now - drawn > 250) { drawn = now; draw(now); }
+  delay(20);
+}
+</script>
+<script type="text/plain" id="f-diagram.json">
+{
+  "version": 1,
+  "author": "MedLock",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "board-ssd1306", "id": "oled", "top": -120, "left": 9.8, "attrs": { "i2cAddress": "0x3c" } },
+    { "type": "wokwi-potentiometer", "id": "pot", "top": -10, "left": -200, "attrs": { "value": "200" } },
+    { "type": "wokwi-text", "id": "t1", "top": 75, "left": -210, "attrs": { "text": "Machine load" } },
+    { "type": "wokwi-pushbutton", "id": "ovr", "top": 110, "left": -200, "attrs": { "color": "red", "key": "o" } },
+    { "type": "wokwi-text", "id": "t2", "top": 160, "left": -225, "attrs": { "text": "Override (hold 2 s)" } },
+    { "type": "wokwi-slide-switch", "id": "lid", "top": 200, "left": -190, "attrs": {} },
+    { "type": "wokwi-text", "id": "t3", "top": 245, "left": -215, "attrs": { "text": "Lid: right = open" } },
+    { "type": "wokwi-slide-switch", "id": "sig", "top": 285, "left": -190, "attrs": {} },
+    { "type": "wokwi-text", "id": "t4", "top": 330, "left": -225, "attrs": { "text": "Signal: right = lost" } },
+    { "type": "wokwi-relay-module", "id": "relay", "top": -20, "left": 210, "attrs": { "transistor": "npn" } },
+    { "type": "wokwi-led", "id": "machine", "top": -70, "left": 400, "attrs": { "color": "blue" } },
+    { "type": "wokwi-resistor", "id": "r4", "top": 20, "left": 345, "attrs": { "value": "220" } },
+    { "type": "wokwi-text", "id": "t5", "top": -95, "left": 375, "attrs": { "text": "Ultrasound power" } },
+    { "type": "wokwi-led", "id": "green", "top": 80, "left": 230, "attrs": { "color": "limegreen" } },
+    { "type": "wokwi-led", "id": "amber", "top": 80, "left": 280, "attrs": { "color": "orange" } },
+    { "type": "wokwi-led", "id": "red", "top": 80, "left": 330, "attrs": { "color": "red" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": 160, "left": 200, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r2", "top": 160, "left": 250, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-resistor", "id": "r3", "top": 160, "left": 300, "rotate": 90, "attrs": { "value": "220" } },
+    { "type": "wokwi-buzzer", "id": "bz", "top": 190, "left": 390, "attrs": { "volume": "0.1" } }
+  ],
+  "connections": [
+    ["esp:TX", "$serialMonitor:RX", "", []],
+    ["esp:RX", "$serialMonitor:TX", "", []],
+    ["oled:GND", "esp:GND.2", "black", []],
+    ["oled:VCC", "esp:3V3", "red", []],
+    ["oled:SCL", "esp:22", "gold", []],
+    ["oled:SDA", "esp:21", "blue", []],
+    ["pot:GND", "esp:GND.1", "black", []],
+    ["pot:VCC", "esp:3V3", "red", []],
+    ["pot:SIG", "esp:34", "green", []],
+    ["ovr:1.r", "esp:33", "orange", []],
+    ["ovr:2.r", "esp:GND.1", "black", []],
+    ["lid:2", "esp:4", "purple", []],
+    ["lid:3", "esp:GND.1", "black", []],
+    ["sig:2", "esp:32", "cyan", []],
+    ["sig:3", "esp:GND.1", "black", []],
+    ["relay:VCC", "esp:5V", "red", []],
+    ["relay:GND", "esp:GND.2", "black", []],
+    ["relay:IN", "esp:26", "green", []],
+    ["relay:COM", "esp:5V", "red", []],
+    ["relay:NC", "r4:1", "red", []],
+    ["r4:2", "machine:A", "red", []],
+    ["machine:C", "esp:GND.2", "black", []],
+    ["esp:27", "r1:1", "green", []],
+    ["r1:2", "green:A", "green", []],
+    ["green:C", "esp:GND.3", "black", []],
+    ["esp:13", "r2:1", "orange", []],
+    ["r2:2", "amber:A", "orange", []],
+    ["amber:C", "esp:GND.3", "black", []],
+    ["esp:14", "r3:1", "red", []],
+    ["r3:2", "red:A", "red", []],
+    ["red:C", "esp:GND.3", "black", []],
+    ["bz:1", "esp:GND.3", "black", []],
+    ["bz:2", "esp:25", "purple", []]
+  ],
+  "dependencies": {}
+}
+</script>
+<script type="text/plain" id="f-libraries.txt">
+Adafruit SSD1306
+Adafruit GFX Library
+</script>
+
+<script>{
+const $=i=>document.getElementById(i),S={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const C=[['LOCK','Lock'],['UNLOCK','Unlock'],['WARN7','Warn: 7 days'],['STATUS','Ask status']];let cur='LOCK',n=0,text='';
+const rnd=k=>[...crypto.getRandomValues(new Uint8Array(k))].map(x=>x.toString(16).padStart(2,'0')).join(''),good=v=>/^[A-Za-z0-9_-]{8,64}$/.test(v);
+let sec=S.get('ml_s'),chan=S.get('ml_c');if(!good(sec||'')){sec=rnd(16);S.set('ml_s',sec)}if(!good(chan||'')){chan='medlock-'+rnd(6);S.set('ml_c',chan)}
+function pair(){document.querySelectorAll('.top').forEach(e=>e.textContent=chan);$('out').href=`https://ntfy.sh/${chan}-out`}
+$('sec').value=sec;$('top').value=chan;pair();
+$('sec').onchange=$('top').onchange=()=>{const a=$('sec').value.trim(),b=$('top').value.trim();if(!good(a)||!good(b)){$('psay').textContent='Not saved. Use at least 8 letters, digits, - or _ in each.';return}
+ sec=a;chan=b;S.set('ml_s',a);S.set('ml_c',b);pair();make(cur);$('psay').textContent='Saved. Copy sketch.ino into Wokwi again so the box matches.'};
+$('num').value=S.get('ml_n')||0;$('tel').value=S.get('ml_t')||'';
+const enc=s=>new TextEncoder().encode(s);
+async function make(c){cur=c;const k=n=Math.max(0,parseInt($('num').value)||0)+1;
+ const key=await crypto.subtle.importKey('raw',enc(sec),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const h=new DataView(await crypto.subtle.sign('HMAC',key,enc(`MEDLOCK-01|${c}|${k}`)));if(c!==cur||k!==n)return;
+ text=`ML ${c} ${k} ${String(h.getUint32(0)%1e8).padStart(8,'0')}`;$('msg').textContent=text;$('say').textContent='';link();
+ $('cmds').innerHTML=C.map(([a,b])=>`<button data-c="${a}" aria-pressed="${a===c}">${b}</button>`).join('')}
+function link(){$('open').href=`sms:${$('tel').value.replace(/[^+\d]/g,'')}?body=${encodeURIComponent(text)}`}
+function used(){$('num').value=n;S.set('ml_n',n)}
+async function copy(t,out,ok){try{await navigator.clipboard.writeText(t);$(out).textContent=ok}catch{$(out).textContent='Copy was blocked. Press and hold the text to select it.'}}
+$('cmds').onclick=e=>{const b=e.target.closest('button');if(b)make(b.dataset.c)};
+$('copy').onclick=()=>{used();copy(text,'say','Copied. Each text works once: tap a command for a new one.')};
+$('open').onclick=()=>{used();$('say').textContent='If your SMS app did not open, copy the text instead.'};
+$('tel').oninput=()=>{S.set('ml_t',$('tel').value);link()};$('num').onchange=()=>{S.set('ml_n',$('num').value);make(cur)};
+$('files').innerHTML=['sketch.ino','diagram.json','libraries.txt'].map(f=>`<button data-f="${f}">Copy ${f}</button>`).join('');
+$('files').onclick=e=>{const f=e.target.dataset.f;if(f)copy($('f-'+f).textContent.trim().replace('@SECRET@',sec).replace('@CHANNEL@',chan)+'\n','fsay',f+' copied.')};
+$('tests').innerHTML=['Send Lock with the load knob low. The relay opens after about 15 seconds and the blue lamp goes out.','Send Unlock. The lamp comes back on.','Turn the knob high (scanning), then send Lock. The box waits and the lamp stays on.','Turn the knob low again. After the quiet period it locks.','Send an old text again. It is rejected.','Send Lock and slide Signal to the right. The countdown stops.','While locked, hold the red button for 2 seconds. Power returns for emergency use.'].map(t=>`<li>${t}</li>`).join('');
+make('LOCK')}</script></body></html>
