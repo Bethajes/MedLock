@@ -196,11 +196,23 @@ $('net').onclick = async () => {
   if (used) await prepare();
   begin('internet'); $('say').textContent = '';
   try {
-    const r = await fetch(`${HOST}${channel}/publish?title=dashboard&message=${encodeURIComponent(text)}`, { cache: 'no-store' });
+    const r = await fetch(`${HOST}${channel}?title=dashboard`, { method: 'POST', body: text });
     if (!r.ok) throw r.status;
     $('say').textContent = 'Sent over the internet.';
-  } catch (e) { track = null; clearTimeout(timer); steps(); $('say').textContent = e === 429 ? 'The bridge is limiting messages. Wait a minute and try again.' : typeof e === 'number' ? `Not sent. The bridge answered with error ${e}.` : 'Not sent. Check your internet connection, or an ad blocker that stops ntfy.sh.'; }
-  $('net').disabled = false; prepare();
+    prepare();
+  } catch (e) {
+    track = null; used = false; clearTimeout(timer); steps();
+    if (e === 429) $('say').textContent = 'The bridge is limiting messages. Wait a minute and try again.';
+    else if (typeof e === 'number') $('say').textContent = `Not sent. The bridge answered with error ${e}.`;
+    else {                                          // no connection, or this browser blocks the direct request
+      const link = document.createElement('a');
+      link.href = `${HOST}${channel}/publish?title=dashboard&message=${encodeURIComponent(text)}`;
+      link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Send it in a new tab';
+      link.onclick = () => { begin('internet'); setTimeout(() => { $('say').textContent = ''; }, 0); };
+      $('say').replaceChildren('This browser blocked the direct send, or you are offline. ', link);
+    }
+  }
+  $('net').disabled = false;
 };
 $('clear').onclick = () => { cleared = Date.now(); store.set('cleared', cleared); log = []; showLog(); };
 $('pcopy').onclick = () => copy($('pair').value, 'psay', 'Copied. Paste it into Setup on your other device.');
