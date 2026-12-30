@@ -15,15 +15,19 @@ SMS -> Android phone (MacroDroid) -> ntfy.sh -> ESP32 in Wokwi -> relay
 | Path | What it is |
 |---|---|
 | `index.html`, `style.css`, `app.js` | Dashboard, no build step |
+| `server.py` | Serves the dashboard on this computer and passes its commands to the bridge |
 | `simulation/` | ESP32 firmware, wiring and library list for Wokwi |
 | `test/` | Tests of the safety logic: `sh test/run.sh` |
 
 ## Run it
 
-1. Publish with GitHub Pages: Settings, Pages, Deploy from a branch.
-2. Open the site and follow **Setup**. It fills your pairing code into the firmware when you copy it.
+```
+python3 server.py
+```
 
-On a computer, `python3 -m http.server` in this folder also works.
+Open http://localhost:8000 and follow **Setup**. It fills your pairing code into the firmware when you copy it.
+
+GitHub Pages also works (Settings, Pages, Deploy from a branch), but there commands can only go by SMS. ntfy.sh [does not accept messages from web pages](https://blog.ntfy.sh/2026/12/16/abuse-cross-site-publishing), so the **Send over internet** button needs `server.py`.
 
 ## Security
 

@@ -98,7 +98,9 @@ function begin(via) {
 function steps() {
   const li = $('steps').children, t = track || {};
   const set = (i, cls, note) => { li[i].className = cls; li[i].lastElementChild.textContent = note; };
-  set(0, t.sent ? 'done' : '', t.sent ? `${t.text.split(' ')[1]} number ${t.n}, by ${t.via}` : 'Nothing sent yet');
+  const name = t.sent ? `${t.text.split(' ')[1]} number ${t.n}` : '';
+  const byHand = t.sent && t.via === 'SMS' && !t.bridge;      // the page cannot see whether the SMS was sent
+  set(0, byHand ? 'wait' : t.sent ? 'done' : '', byHand ? `${name} is ready. Send it from your phone` : t.sent ? `${name}, by ${t.via}` : 'Nothing sent yet');
   set(1, t.bridge ? 'done' : t.sent ? 'wait' : '', t.bridge ? clock(t.bridge) : t.sent ? 'Waiting' : '');
   set(2, t.reject ? 'fail' : t.box ? 'done' : t.bridge ? 'wait' : '', t.reject || (t.box ? clock(t.box) : t.bridge ? 'Waiting' : ''));
 }
@@ -196,15 +198,21 @@ $('net').onclick = async () => {
   if (used) await prepare();
   begin('internet'); $('say').textContent = '';
   try {
-    const r = await fetch(`${HOST}${channel}?title=dashboard`, { method: 'POST', body: text });
-    if (!r.ok) throw r.status;
+    // ntfy.sh refuses messages from web pages, so server.py on this computer passes them on.
+    const r = await fetch('send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel, text }) });
+    const a = await r.json().catch(() => null);
+    if (!a) throw 'noserver';
+    if (!r.ok) throw a.bridge ?? 'refused';
     $('say').textContent = 'Sent over the internet.';
     prepare();
   } catch (e) {
     track = null; used = false; clearTimeout(timer); steps();
-    if (e === 429) $('say').textContent = 'The bridge is limiting messages. Wait a minute and try again.';
-    else if (typeof e === 'number') $('say').textContent = `Not sent. The bridge answered with error ${e}.`;
-    else $('say').textContent = 'Not sent. You are offline, or the bridge does not accept direct sends from this website. Send it by SMS, or copy it into the input box under the Wokwi log.';
+    $('say').textContent = e === 429 ? 'Not sent. The bridge is limiting messages. Wait a minute and try again.'
+      : e === 0 ? 'Not sent. This computer could not reach the bridge. Check the internet.'
+      : typeof e === 'number' ? `Not sent. The bridge answered with error ${e}.`
+      : e === 'noserver' ? 'Not sent. This button needs the MedLock server. Start it with: python3 server.py and open http://localhost:8000. SMS works without it.'
+      : e === 'refused' ? 'Not sent. The MedLock server refused the command. Reload the page and try again.'
+      : 'Not sent. The MedLock server is not running. Start it with: python3 server.py';
   }
   $('net').disabled = false;
 };

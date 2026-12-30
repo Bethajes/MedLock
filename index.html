@@ -40,7 +40,7 @@
       <label id="dwrap" hidden>Days left to pay<input id="wd" type="number" min="1" max="99" value="7" inputmode="numeric"></label>
       <p id="msg" class="bubble" aria-label="SMS text">…</p>
       <div class="grid"><button id="copy" class="main">Copy SMS</button><a id="sms" class="btn" href="#">Open SMS app</a></div>
-      <button id="net" class="wide">Send over internet instead</button>
+      <button id="net" class="wide">Send over internet</button>
       <p id="say" role="status"></p>
       <label>Receiver phone number<input id="tel" type="tel" autocomplete="off" placeholder="+251…"></label>
     </section>
@@ -79,7 +79,7 @@
   <h1>Tests to run</h1><p>Tick each one as it passes. Load, override, lid and signal are the controls on the left in Wokwi.</p>
   <ul id="checks"></ul>
   <h2>Limits of this simulation</h2>
-  <ul><li>Never connect it to mains power.</li><li>The bridge may refuse the "Send over internet" button on some websites. SMS goes through MacroDroid on the phone instead of this website. If MacroDroid also shows an error, copy the message into the input box under the Wokwi log.</li><li>The internet bridge is a public service. Commands are protected by a signed one-time code, but anyone with the pairing code can control the box.</li><li>After a restart, a locked box gives the machine a brief pulse of power. A real product needs a relay that holds its position.</li><li>Real use needs electrical testing, a clinical safety review and regulator approval.</li></ul>
+  <ul><li>Never connect it to mains power.</li><li>The "Send over internet" button works only when the dashboard is opened from <code>python3 server.py</code>, because ntfy.sh does not accept messages from web pages. SMS works from any copy of the dashboard.</li><li>The internet bridge is a public service. Commands are protected by a signed one-time code, but anyone with the pairing code can control the box.</li><li>After a restart, a locked box gives the machine a brief pulse of power. A real product needs a relay that holds its position.</li><li>Real use needs electrical testing, a clinical safety review and regulator approval.</li></ul>
 </div></main>
 <script src="app.js"></script>
 </body>
