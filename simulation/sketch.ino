@@ -209,6 +209,7 @@ const int P_LOAD = 34, P_RELAY = 26, P_GREEN = 27, P_AMBER = 13, P_RED = 14, P_B
 const int P_OVERRIDE = 33, P_LID = 4, P_SIGNAL = 32;
 // The machine is on the relay's NC (normally closed) contact. Pin LOW, reset or a dead
 // board all leave the machine POWERED. Pin HIGH opens the contact and cuts power.
+// The 10k resistor from the pin to GND keeps it LOW while the chip starts. Do not leave it out.
 
 struct Msg { char t[128]; };
 struct Out { char t[128]; State st; Load load; bool cut, lid; int days; uint32_t n; };

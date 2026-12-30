@@ -196,10 +196,10 @@ $('net').onclick = async () => {
   if (used) await prepare();
   begin('internet'); $('say').textContent = '';
   try {
-    const r = await fetch(`${HOST}${channel}?title=dashboard`, { method: 'POST', body: text });
+    const r = await fetch(`${HOST}${channel}/publish?title=dashboard&message=${encodeURIComponent(text)}`, { cache: 'no-store' });
     if (!r.ok) throw r.status;
     $('say').textContent = 'Sent over the internet.';
-  } catch (e) { track = null; clearTimeout(timer); steps(); $('say').textContent = e === 429 ? 'The bridge is limiting messages. Wait a minute and try again.' : 'Not sent. Check your internet connection.'; }
+  } catch (e) { track = null; clearTimeout(timer); steps(); $('say').textContent = e === 429 ? 'The bridge is limiting messages. Wait a minute and try again.' : typeof e === 'number' ? `Not sent. The bridge answered with error ${e}.` : 'Not sent. Check your internet connection, or an ad blocker that stops ntfy.sh.'; }
   $('net').disabled = false; prepare();
 };
 $('clear').onclick = () => { cleared = Date.now(); store.set('cleared', cleared); log = []; showLog(); };
