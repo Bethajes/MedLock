@@ -2,23 +2,32 @@
 
 A control box between the wall socket and an ultrasound machine. It accepts signed commands and cuts power only after the machine has been shut down, never during a scan.
 
-## SMS dashboard
+This repository holds the live dashboard and a [Wokwi](https://wokwi.com) simulation of the box.
 
-`index.html` is a single-page tool with no build step. It:
+```
+SMS -> Android phone (MacroDroid) -> ntfy.sh -> ESP32 in Wokwi -> relay
+                                        ^              |
+                                    dashboard <--- box reports
+```
 
-- writes signed, one-time SMS commands: Lock, Unlock, Warn and Status
-- holds the ESP32 firmware and wiring for the [Wokwi](https://wokwi.com/projects/new/esp32) simulation, with copy buttons
-- lists the setup steps and seven demo tests
+## Files
 
-Path of a command: SMS → Android phone (MacroDroid) → ntfy.sh → simulated ESP32 → relay.
+| Path | What it is |
+|---|---|
+| `index.html`, `style.css`, `app.js` | Dashboard, no build step |
+| `simulation/` | ESP32 firmware, wiring and library list for Wokwi |
+| `test/` | Tests of the safety logic: `sh test/run.sh` |
 
-### Run it
+## Run it
 
-Open `index.html` in a browser. To use it on a phone, turn on GitHub Pages for this repository.
+1. Publish with GitHub Pages: Settings, Pages, Deploy from a branch.
+2. Open the site and follow **Setup**. It fills your pairing code into the firmware when you copy it.
 
-### Pairing
+On a computer, `python3 -m http.server` in this folder also works.
 
-The page makes a random secret and channel on first use and keeps them in that browser. To use a second device, enter the same two values under **Pairing**. Do not commit them.
+## Security
+
+The pairing code (channel and secret) is made at random in the browser. Do not commit it. Every command has a number and an 8-digit code signed with HMAC-SHA256, so a message cannot be forged or used twice. The bridge is a public service meant for testing only.
 
 ## Safety
 
