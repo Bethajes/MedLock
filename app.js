@@ -204,13 +204,7 @@ $('net').onclick = async () => {
     track = null; used = false; clearTimeout(timer); steps();
     if (e === 429) $('say').textContent = 'The bridge is limiting messages. Wait a minute and try again.';
     else if (typeof e === 'number') $('say').textContent = `Not sent. The bridge answered with error ${e}.`;
-    else {                                          // no connection, or this browser blocks the direct request
-      const link = document.createElement('a');
-      link.href = `${HOST}${channel}/publish?title=dashboard&message=${encodeURIComponent(text)}`;
-      link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Send it in a new tab';
-      link.onclick = () => { begin('internet'); setTimeout(() => { $('say').textContent = ''; }, 0); };
-      $('say').replaceChildren('This browser blocked the direct send, or you are offline. ', link);
-    }
+    else $('say').textContent = 'Not sent. You are offline, or the bridge does not accept direct sends from this website. Send it by SMS, or copy it into the input box under the Wokwi log.';
   }
   $('net').disabled = false;
 };
