@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MedLock dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Live dashboard for the MedLock simulation">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <strong class="brand">MedLock</strong>
+    <nav aria-label="Pages"><a href="#control">Control</a><a href="#setup">Setup</a><a href="#tests">Tests</a></nav>
+    <span id="link" class="chip" role="status">Connecting</span>
+  </div>
+</header>
+
+<main id="control" class="view">
+  <section id="hero" data-tone="none"><div class="wrap">
+    <p id="heard">No report from the box yet</p>
+    <h1 id="state">Waiting for the box</h1>
+    <p id="hint">Start the Wokwi simulation, or press Check box.</p>
+    <svg id="flow" viewBox="0 0 640 170" role="img" aria-labelledby="flowt"><title id="flowt">Power path from wall socket through the relay to the ultrasound machine</title>
+      <path class="wire" d="M92 80H270"/><path class="wire out" d="M370 80H520"/>
+      <g class="dev"><rect x="22" y="44" width="72" height="72" rx="14"/><circle cx="46" cy="80" r="6"/><circle cx="70" cy="80" r="6"/></g>
+      <g class="dev"><rect x="250" y="30" width="140" height="100" rx="16"/></g>
+      <circle class="pt" cx="284" cy="80" r="7"/><circle class="pt" cx="356" cy="80" r="7"/><path id="arm" d="M284 80H356"/>
+      <g class="dev"><rect x="520" y="36" width="98" height="64" rx="10"/><path d="M548 116h42M569 100v16"/></g><path id="scan" d="M569 48l30 38a50 50 0 0 1-60 0z"/>
+      <text x="58" y="142">Wall socket</text><text x="320" y="154" id="rtext">Relay</text><text x="569" y="142">Ultrasound</text>
+    </svg>
+    <dl id="facts"><div><dt>Machine</dt><dd id="load">–</dd></div><div><dt>Relay</dt><dd id="relay">–</dd></div><div><dt>Box lid</dt><dd id="lid">–</dd></div><div><dt>Days left</dt><dd id="days">–</dd></div></dl>
+  </div></section>
+
+  <div class="wrap cols">
+    <section>
+      <h2>Send a command</h2>
+      <div id="cmds" class="grid"></div>
+      <label id="dwrap" hidden>Days left to pay<input id="wd" type="number" min="1" max="99" value="7" inputmode="numeric"></label>
+      <p id="msg" class="bubble" aria-label="SMS text">…</p>
+      <div class="grid"><button id="copy" class="main">Copy SMS</button><a id="sms" class="btn" href="#">Open SMS app</a></div>
+      <button id="net" class="wide">Send over internet instead</button>
+      <p id="say" role="status"></p>
+      <label>Receiver phone number<input id="tel" type="tel" autocomplete="off" placeholder="+251…"></label>
+    </section>
+    <section>
+      <h2>Delivery</h2>
+      <ol id="steps"><li><b>Message sent</b><span></span></li><li><b>Reached the internet bridge</b><span></span></li><li><b>Box answered</b><span></span></li></ol>
+      <p id="help" role="status"></p>
+      <div class="head"><h2>Activity</h2><button id="clear" class="small">Clear</button></div>
+      <ul id="log"></ul>
+    </section>
+  </div>
+</main>
+
+<main id="setup" class="view" hidden><div class="wrap text">
+  <h1>Setup</h1>
+  <h2>Pair your devices</h2>
+  <p>The box, this page and every other device must use the same pairing code. It was made at random and stays in this browser. Treat it like a password.</p>
+  <label>Pairing code<input id="pair" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  <div class="grid"><button id="pcopy">Copy code</button><button id="psave" class="main">Save changed code</button></div>
+  <p id="psay" role="status"></p>
+  <h2>Start the simulated box</h2>
+  <ol><li>Open <a href="https://wokwi.com/projects/new/esp32" target="_blank" rel="noopener">a new ESP32 project in Wokwi</a>, best on a computer. Phones pause it when you switch apps.</li>
+  <li>Replace everything in <code>sketch.ino</code>. The button adds your pairing code.</li><li>Replace everything in <code>diagram.json</code>.</li><li>Add a file called <code>libraries.txt</code>.</li><li>Press play. When it is online, Control shows the box as Active.</li></ol>
+  <div id="files" class="grid three"></div><p id="fsay" role="status"></p>
+  <h2>Connect the phone that receives SMS</h2>
+  <p>On the Android phone with the SIM, install MacroDroid and add one macro:</p>
+  <ol><li>Trigger: <b>SMS Received</b>. Choose the number you send from. Set the content to <b>Contains</b> <code>ML</code> followed by a space.</li>
+  <li>Action: <b>HTTP Request</b>, method <b>POST</b>, with this address:<br><code id="url"></code> <button id="ucopy" class="small">Copy</button></li>
+  <li>Content body, as text: <code>{sms_message}</code> <button id="bcopy" class="small">Copy</button></li>
+  <li>Allow SMS access and turn off battery saving for MacroDroid.</li></ol>
+  <p>To check it, send any command by SMS. "Reached the internet bridge" turns green within a few seconds.</p>
+  <p id="msay" role="status"></p>
+</div></main>
+
+<main id="tests" class="view" hidden><div class="wrap text">
+  <h1>Tests to run</h1><p>Tick each one as it passes. Load, override, lid and signal are the controls on the left in Wokwi.</p>
+  <ul id="checks"></ul>
+  <h2>Limits of this simulation</h2>
+  <ul><li>Never connect it to mains power.</li><li>The bridge may refuse the "Send over internet" button on some websites. SMS goes through MacroDroid on the phone instead of this website. If MacroDroid also shows an error, copy the message into the input box under the Wokwi log.</li><li>The internet bridge is a public service. Commands are protected by a signed one-time code, but anyone with the pairing code can control the box.</li><li>After a restart, a locked box gives the machine a brief pulse of power. A real product needs a relay that holds its position.</li><li>Real use needs electrical testing, a clinical safety review and regulator approval.</li></ul>
+</div></main>
+<script src="app.js"></script>
+</body>
+</html>
